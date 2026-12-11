@@ -2,7 +2,9 @@
 
 All notable changes to Caption Gallery Slider are documented in this file.
 
-## Unreleased
+## 0.3.0
+
+Slide counter, remembered slides, and page previews in fullscreen.
 
 - `navigation: counter` shows the current slide and the slide count, such as `11/18`, above the media.
 - Each gallery reopens on the slide it was left on. The position is kept per `gallery_id` on this device and follows the media file when files are added or re-sorted. Turn it off with `Remember the open slide` in the plugin settings.
@@ -11,6 +13,7 @@ All notable changes to Caption Gallery Slider are documented in this file.
 - Links pasted into a caption keep their Markdown: the caption editor accepts plain text only.
 - Themes that dim images, such as Minimal, no longer dim the gallery media on hover.
 - The preview strip scrolls to the current thumbnail without scrolling the note.
+- Development dependencies are updated, and `npm audit` reports no vulnerabilities. `moment`, which the `obsidian` typings pin, is raised to 2.31.0 through `overrides`. The typings stay at 1.13.1: see the popout window notes.
 
 ## 0.2.0
 

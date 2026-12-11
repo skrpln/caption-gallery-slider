@@ -1,6 +1,6 @@
 // Documentation: [[documentation/architecture]], [[documentation/widget-size-controls]], [[documentation/keyboard-navigation-backlog]], [[documentation/crop-controls]], [[documentation/popout-windows]], [[documentation/gallery-position]]
 
-import { Notice, Plugin, type App, type Editor, type MarkdownPostProcessorContext, type MarkdownSectionInformation } from "obsidian";
+import { Notice, Plugin, requireApiVersion, type App, type Editor, type MarkdownPostProcessorContext, type MarkdownSectionInformation } from "obsidian";
 import { createObsidianVaultAdapter, getObsidianResourcePath } from "./media/obsidianVaultAdapter";
 import { resolveGalleryMedia } from "./media/mediaResolver";
 import { parseGalleryBlock } from "./parser/galleryBlockParser";
@@ -105,14 +105,17 @@ export default class ObsidianGalleryPlugin extends Plugin {
   /** Open slides are kept per vault in this device's localStorage; Obsidian before 1.8.7 keeps them until it closes. */
   private createPositionStore(): GalleryPositionStore {
     const app = this.app;
-    if (typeof app.loadLocalStorage !== "function") {
-      return createGalleryPositionStore(createMemoryPositionStorage());
+    if (requireApiVersion("1.8.7")) {
+      return createGalleryPositionStore({
+        load: (key) => {
+          const value: unknown = app.loadLocalStorage(key);
+          return value;
+        },
+        save: (key, value) => app.saveLocalStorage(key, value),
+      });
     }
 
-    return createGalleryPositionStore({
-      load: (key) => app.loadLocalStorage(key),
-      save: (key, value) => app.saveLocalStorage(key, value),
-    });
+    return createGalleryPositionStore(createMemoryPositionStorage());
   }
 
   async saveSettings(): Promise<void> {

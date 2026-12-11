@@ -42,3 +42,13 @@ gh attestation verify main.js --repo skrpln/caption-gallery-slider
 ## Зависимости сборки
 
 `esbuild.config.mjs` помечает встроенные модули Node внешними через `builtinModules` из `node:module`. Пакет `builtin-modules` удалён: scorecard отмечает его как замещаемый. В `external` попадают оба написания имени — `fs` и `node:fs`.
+
+Типы `obsidian` зафиксированы в лок-файле на 1.13.1, причина — в [[documentation/popout-windows]]. Эти типы жёстко требуют `moment` 2.29.4, а у него есть уязвимость, которую находит `npm audit`. Поле `overrides` в `package.json` поднимает `moment` до 2.31.0 — эту версию требуют и типы 1.16.0. В сборку `moment` не попадает: это зависимость только типов.
+
+## Проверки перед тегом
+
+1. `npm ci` — лок-файл ставится тем npm, который использует CI.
+2. `npm audit` — 0 уязвимостей.
+3. `npm test` и `npm run build`; `main.js` в коммите совпадает с собранным.
+4. `git diff --check`.
+5. Линтер `eslint-plugin-obsidianmd` (последняя версия) из отдельного каталога: flat-config с `obsidianmd.configs.recommended` и `parserOptions.projectService`, cwd — копия плагина с `manifest.json`, `node_modules` проекта подключены ссылкой. 0 ошибок и 0 предупреждений.

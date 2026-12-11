@@ -41,6 +41,10 @@ The linter does not report these, but they are bound to a window as well:
 
 ## Checks
 
-- Linter: 0 errors, 0 warnings with `eslint-plugin-obsidianmd` 0.5.1.
+- Linter: 0 errors, 0 warnings with `eslint-plugin-obsidianmd` 0.5.1; the same with 0.6.0 for `0.3.0`.
+
+## `instanceOf` and the Obsidian 1.16 typings
+
+The `obsidian` typings 1.16.0 mark `Node.instanceOf()` `@deprecated Since 1.16.0`: from that version plain `instanceof` works across windows. The plugin supports Obsidian from 1.6.6, where `instanceof` still fails in a popout, so it keeps `instanceOf()`. The linter's `@typescript-eslint/no-deprecated` does not take `minAppVersion` into account for this method, unlike `display()`, and reports every call. So the typings stay at 1.13.1 in `package-lock.json` until `minAppVersion` reaches 1.16 or the linter learns about this method.
 - Browser stand with the real renderer and a stub of the Obsidian cross-window helpers (`Node.doc`, `Node.win`, `Node.instanceOf`, `UIEvent.targetNode`): arrows, caption editing with the caret at the end, and deactivation on an outside click.
 - Popout behavior itself is checked manually in Obsidian.
