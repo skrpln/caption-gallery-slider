@@ -9,6 +9,7 @@ Phase 3 completes the gallery top navigation for the current `grid: 1,1` rendere
 - `navigation: plain` uses dots for up to `10` items;
 - `navigation: plain` switches to a rail when there are more than `10` items or the dots do not fit the viewport width;
 - `navigation: preview` renders a horizontal thumbnail strip inside the viewport;
+- `navigation: counter` shows the current position and the item count as text, `11/18`;
 - clicking any dot, rail position, or thumbnail moves to the matching media item.
 
 `grid != 1,1` remains a Phase 5 feature. The parser still rejects non-single-cell grids.
@@ -18,16 +19,25 @@ Phase 3 completes the gallery top navigation for the current `grid: 1,1` rendere
 `src/render/navigationLayout.ts` owns the pure layout decisions:
 
 - `choosePlainNavigationLayout()` returns `dots` or `rail` from item count and available width;
-- `chooseTopNavigationLayout()` keeps `preview` explicit and delegates `plain` to the adaptive helper;
+- `chooseTopNavigationLayout()` keeps `preview` and `counter` explicit and delegates `plain` to the adaptive helper;
+- `formatNavigationCounter()` builds the counter text from the zero-based index and the item count;
 - `navigationPointerToIndex()` maps a rail pointer offset to the nearest item index with clamping.
 
 The renderer keeps only DOM responsibilities: creating buttons, updating active state, and applying the selected CSS class.
 
 ## Preview Thumbnails
 
-Preview thumbnails are rendered as square buttons with the same visual scale as the compact gallery controls. The strip is constrained by the viewport width and scrolls horizontally when the media set is longer than the visible area.
+Preview thumbnails are rendered as square buttons with the same visual scale as the compact gallery controls. The strip is constrained by the viewport width and scrolls horizontally when the media set is longer than the visible area. The strip itself is scrolled to the current thumbnail with `nearestStripScroll`; `scrollIntoView()` would also scroll the note ([[documentation/gallery-position]]).
 
 Image and video thumbnails reuse Obsidian resource URLs through the same `getResourcePath()` adapter as the main viewport. Video thumbnails render a metadata-preloaded `<video>` preview with a centered play marker.
+
+## Counter
+
+`navigation: counter` adds one `.og-gallery__nav-counter` span to the navigation; other modes do not create it. The renderer rewrites only its text when the slide changes, in the same place that moves the rail thumb.
+
+The counter fades in on hover with the rest of the navigation and sits on the line of the fullscreen button: the navigation takes the button height and centres the counter. The pill background repeats the video time tooltip, `--background-primary` at `72%`, so the digits stay readable over light and dark media. `font-variant-numeric: tabular-nums` keeps the width steady while the digits change. The counter is not interactive: the arrows, the keyboard, and the wheel move between items.
+
+The counter does not switch to the rail for long galleries: `118/240` is still narrower than the navigation.
 
 ## Tooltip Policy
 
@@ -51,4 +61,5 @@ Phase 3 expands unit coverage for:
 - top navigation mode selection;
 - rail pointer-to-index mapping;
 - auto-hiding tooltip labels;
-- parser support for `navigation: preview`.
+- parser support for `navigation: preview`;
+- `counter` layout selection, counter text, and parser support for `navigation: counter`.

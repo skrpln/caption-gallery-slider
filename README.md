@@ -11,9 +11,10 @@ This release is desktop only. The interface relies on hover controls and pointer
 - Local image and video galleries from a folder, an explicit file list, or both.
 - Editable Markdown captions stored as regular vault notes.
 - Internal links and hover previews inside rendered captions.
-- Preview thumbnails, plain dot navigation, and adaptive slider navigation.
+- Preview thumbnails, plain dot navigation, adaptive slider navigation, and a `11/18` counter.
 - Video playback controls with play, mute, loop, progress, and saved fragment ranges.
-- `crop` and `fit` view modes, rotation, manual crop pan/zoom, and fullscreen view.
+- `crop` and `fit` view modes, rotation, manual crop pan/zoom, and fullscreen view with working page previews.
+- Each gallery reopens on the slide it was left on; turn it off with `Remember the open slide` in the plugin settings.
 - Caption panel below, above, left, or right of the media; a side caption suits portrait images.
 - Resize handles for the media viewport and caption panel.
 - Theme-aware UI based on Obsidian CSS variables.
@@ -51,7 +52,7 @@ At least one media source is required:
 | `dir` | vault folder path | none | Recursively scans supported media files. |
 | `list` | YAML-style list | none | Adds explicit vault media paths. |
 | `sort` | `name`, `created`, `modified` | `name` | Sorts the combined media set. |
-| `navigation` | `plain`, `preview` | `plain` | Selects top navigation style. |
+| `navigation` | `plain`, `preview`, `counter` | `plain` | Selects top navigation style: dots or a slider, thumbnails, or a `11/18` counter of the current item and the item count. |
 | `view` | `crop`, `fit` | `crop` | Controls how media fits the viewport. |
 | `view_height` | number | plugin default | Media viewport height in pixels. |
 | `caption` | `bottom`, `top`, `left`, `right`, `false` | `bottom` | Places or hides the caption panel. `true` means `bottom`. |

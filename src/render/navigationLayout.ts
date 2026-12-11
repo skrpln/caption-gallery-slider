@@ -6,19 +6,24 @@ export const NAV_THUMB_WIDTH = 15;
 export const NAV_DOT_ITEM_LIMIT = 10;
 
 export type PlainNavigationLayout = "dots" | "rail";
-export type TopNavigationLayout = PlainNavigationLayout | "preview";
-export type TopNavigationConfig = "plain" | "preview";
+export type TopNavigationLayout = PlainNavigationLayout | "preview" | "counter";
+export type TopNavigationConfig = "plain" | "preview" | "counter";
 
 export function chooseTopNavigationLayout(
   navigation: TopNavigationConfig,
   itemCount: number,
   availableWidth: number,
 ): TopNavigationLayout {
-  if (navigation === "preview") {
-    return "preview";
+  if (navigation === "preview" || navigation === "counter") {
+    return navigation;
   }
 
   return choosePlainNavigationLayout(itemCount, availableWidth);
+}
+
+/** Text of the counter navigation: the one-based current position and the item count, `11/18`. */
+export function formatNavigationCounter(currentIndex: number, itemCount: number): string {
+  return `${currentIndex + 1}/${itemCount}`;
 }
 
 export function choosePlainNavigationLayout(itemCount: number, availableWidth: number): PlainNavigationLayout {
@@ -46,4 +51,22 @@ export function navigationPointerToIndex(itemCount: number, offsetX: number, rai
   const clampedOffset = Math.min(Math.max(offsetX, 0), railWidth);
   const progress = clampedOffset / railWidth;
   return Math.round(progress * (itemCount - 1));
+}
+
+/**
+ * `scrollLeft` that shows an item of a horizontal strip while moving the strip
+ * as little as possible. Unlike `scrollIntoView()` it never scrolls the note
+ * around the gallery.
+ */
+export function nearestStripScroll(scroll: number, viewSize: number, itemStart: number, itemSize: number): number {
+  const itemEnd = itemStart + itemSize;
+  if (itemStart < scroll || itemSize > viewSize) {
+    return itemStart;
+  }
+
+  if (itemEnd > scroll + viewSize) {
+    return itemEnd - viewSize;
+  }
+
+  return scroll;
 }

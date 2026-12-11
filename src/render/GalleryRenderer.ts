@@ -19,8 +19,11 @@ import {
   type CaptionCrop,
   type CropSize,
 } from "../captions/captionCrop";
+import { enterGalleryFullscreen, type GalleryFullscreen } from "./galleryFullscreen";
 import {
   chooseTopNavigationLayout,
+  formatNavigationCounter,
+  nearestStripScroll,
   navigationPointerToIndex,
   type TopNavigationLayout,
 } from "./navigationLayout";
@@ -60,6 +63,10 @@ export interface GalleryRendererOptions {
     component: MarkdownRenderChild,
   ) => Promise<void>;
   activateKeyboardTarget?: (target: GalleryKeyboardTarget) => void;
+  /** Index of the item to open on; kept inside the media set. */
+  initialIndex?: number;
+  /** Called with every item the gallery shows, the first one included. */
+  onItemShown?: (item: GalleryItem, index: number) => void;
   /** Tells the user that a caption note could not be read or written. */
   reportError?: (message: string, error: unknown) => void;
 }
@@ -107,6 +114,7 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
   private readonly renderCaptionMarkdown: GalleryRendererOptions["renderCaptionMarkdown"] | null;
   private readonly activateKeyboardTarget: ((target: GalleryKeyboardTarget) => void) | null;
   private readonly reportError: ((message: string, error: unknown) => void) | null;
+  private readonly onItemShown: ((item: GalleryItem, index: number) => void) | null;
   private state: GalleryState;
   private rootEl: HTMLElement | null = null;
   private viewportEl: HTMLElement | null = null;
@@ -118,6 +126,7 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
   private captionLayout: CaptionLayout | null = null;
   private captionState: CaptionState | null = null;
   private fullscreenButtonEl: HTMLButtonElement | null = null;
+  private fullscreen: GalleryFullscreen | null = null;
   private overlayControlsEl: HTMLElement | null = null;
   private mediaActionsEl: HTMLElement | null = null;
   private rotateButtonEl: HTMLButtonElement | null = null;
@@ -136,7 +145,9 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
   private navEl: HTMLElement | null = null;
   private navRailEl: HTMLElement | null = null;
   private navThumbEl: HTMLElement | null = null;
+  private navCounterEl: HTMLElement | null = null;
   private dotEls: HTMLButtonElement[] = [];
+  private previewStripEl: HTMLElement | null = null;
   private previewButtonEls: HTMLButtonElement[] = [];
   private navigationLayout: TopNavigationLayout = "dots";
   /** Size observer created by the window that holds the gallery; see observeWidgetSize(). */
@@ -180,7 +191,8 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
     this.renderCaptionMarkdown = options.renderCaptionMarkdown ?? null;
     this.activateKeyboardTarget = options.activateKeyboardTarget ?? null;
     this.reportError = options.reportError ?? null;
-    this.state = createGalleryState(options.items.length);
+    this.onItemShown = options.onItemShown ?? null;
+    this.state = createGalleryState(options.items.length, options.initialIndex);
   }
 
   onload(): void {
@@ -225,6 +237,7 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
     }
     this.observeWidgetSize();
     this.register(root.onWindowMigrated(() => this.observeWidgetSize()));
+    this.register(() => this.fullscreen?.exit());
     this.updateView();
   }
 
@@ -340,8 +353,9 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
       return false;
     }
 
+    // A video of the gallery can also be fullscreen on its own.
     const fullscreenElement = this.rootEl.doc.fullscreenElement;
-    return fullscreenElement === this.rootEl || Boolean(fullscreenElement && this.rootEl.contains(fullscreenElement));
+    return this.fullscreen !== null || Boolean(fullscreenElement && this.rootEl.contains(fullscreenElement));
   }
 
   private createFullscreenButton(): HTMLButtonElement {
@@ -402,8 +416,10 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
     this.navEl = navEl;
     this.dotEls = [];
     this.previewButtonEls = [];
+    this.navCounterEl = null;
 
     const previewEl = createDiv({ cls: "og-gallery__preview" });
+    this.previewStripEl = previewEl;
     this.registerDomEvent(previewEl, "wheel", (event: WheelEvent) => {
       const primaryDelta = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
       if (Math.abs(primaryDelta) < 1) {
@@ -509,6 +525,10 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
         this.next();
       }
     });
+
+    if (this.config.navigation === "counter") {
+      this.navCounterEl = navEl.createSpan({ cls: "og-gallery__nav-counter" });
+    }
 
     this.updateNavigationLayout();
     navEl.prepend(previewEl);
@@ -1063,14 +1083,15 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
       return;
     }
 
-    try {
-      const doc = this.rootEl.doc;
-      if (doc.fullscreenElement === this.rootEl) {
-        await doc.exitFullscreen();
-        return;
-      }
+    if (this.fullscreen) {
+      this.fullscreen.exit();
+      return;
+    }
 
-      await this.rootEl.requestFullscreen();
+    try {
+      this.fullscreen = await enterGalleryFullscreen(this.rootEl, () => {
+        this.fullscreen = null;
+      });
       this.setInputActive(true);
       this.activateKeyboardTarget?.(this);
     } catch {
@@ -1178,7 +1199,27 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
     this.navEl.classList.toggle("is-rail", nextLayout === "rail");
     this.navEl.classList.toggle("is-dots", nextLayout === "dots");
     this.navEl.classList.toggle("is-preview", nextLayout === "preview");
+    this.navEl.classList.toggle("is-counter", nextLayout === "counter");
     this.updateNavigationPosition();
+    this.scrollPreviewToCurrent();
+  }
+
+  /**
+   * Scrolls the preview strip to the current thumbnail. The strip is
+   * scrolled directly: `scrollIntoView()` would also scroll the note, and a
+   * gallery reopened on a far slide would pull the note to itself.
+   */
+  private scrollPreviewToCurrent(): void {
+    const stripEl = this.previewStripEl;
+    const buttonEl = this.previewButtonEls[this.state.currentIndex];
+    if (this.navigationLayout !== "preview" || !stripEl || !buttonEl) {
+      return;
+    }
+
+    const stripRect = stripEl.getBoundingClientRect();
+    const buttonRect = buttonEl.getBoundingClientRect();
+    const buttonStart = buttonRect.left - stripRect.left + stripEl.scrollLeft;
+    stripEl.scrollLeft = nearestStripScroll(stripEl.scrollLeft, stripEl.clientWidth, buttonStart, buttonRect.width);
   }
 
   private getNavigationAvailableWidth(): number {
@@ -1192,6 +1233,8 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
   }
 
   private updateNavigationPosition(): void {
+    this.navCounterEl?.setText(formatNavigationCounter(this.state.currentIndex, this.items.length));
+
     if (!this.navRailEl || !this.navThumbEl) {
       return;
     }
@@ -1255,11 +1298,10 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
       const active = index === this.state.currentIndex;
       buttonEl.classList.toggle("is-active", active);
       buttonEl.setAttribute("aria-current", active ? "true" : "false");
-      if (active && this.navigationLayout === "preview") {
-        buttonEl.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
     });
+    this.scrollPreviewToCurrent();
     this.updateNavigationPosition();
+    this.onItemShown?.(item, this.state.currentIndex);
 
     this.captionLoading = this.loadCaption(item);
   }
@@ -1493,7 +1535,11 @@ export class GalleryRenderer extends MarkdownRenderChild implements GalleryKeybo
     this.captionEditing = true;
     this.captionEl.classList.add("is-editing");
     this.captionEl.classList.remove("is-empty");
-    this.captionContentEl.contentEditable = "true";
+    // The caption is Markdown source. "plaintext-only" makes paste and drop
+    // insert the text/plain flavour: Obsidian puts the Markdown source there,
+    // while "true" would insert its rendered HTML, and innerText would save
+    // `[[note|alias]]` as the bare alias.
+    this.captionContentEl.contentEditable = "plaintext-only";
     this.captionContentEl.classList.remove("markdown-preview-view", "markdown-rendered");
     this.captionContentEl.empty();
     this.captionContentEl.textContent = this.captionState.body;

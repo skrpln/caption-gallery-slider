@@ -82,6 +82,34 @@ fit: contain
     }
   });
 
+  it("parses the counter navigation", () => {
+    const result = parseGalleryBlock(`
+gallery_id: counted
+list:
+  - Attachments/a.png
+navigation: Counter
+`);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.config.navigation).toBe("counter");
+    }
+  });
+
+  it("lists every navigation value when the value is unknown", () => {
+    const result = parseGalleryBlock(`
+gallery_id: unknown-navigation
+list:
+  - Attachments/a.png
+navigation: numbers
+`);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors).toContain("`navigation` must be one of: `plain`, `preview`, `counter`.");
+    }
+  });
+
   it("normalizes scalar option values", () => {
     const result = parseGalleryBlock(`
 gallery_id: normalized

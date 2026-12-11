@@ -1,4 +1,4 @@
-// Documentation: [[documentation/architecture]], [[documentation/widget-size-controls]], [[documentation/keyboard-navigation-backlog]], [[documentation/crop-controls]], [[documentation/popout-windows]]
+// Documentation: [[documentation/architecture]], [[documentation/widget-size-controls]], [[documentation/keyboard-navigation-backlog]], [[documentation/crop-controls]], [[documentation/popout-windows]], [[documentation/gallery-position]]
 
 import { Notice, Plugin, type App, type Editor, type MarkdownPostProcessorContext, type MarkdownSectionInformation } from "obsidian";
 import { createObsidianVaultAdapter, getObsidianResourcePath } from "./media/obsidianVaultAdapter";
@@ -11,13 +11,17 @@ import { ObsidianCaptionService } from "./captions/obsidianCaptionService";
 import { ObsidianGallerySettingTab } from "./settings/ObsidianGallerySettingTab";
 import { DEFAULT_SETTINGS, type ObsidianGallerySettings } from "./settings/settings";
 import {
+  createGalleryPositionStore,
+  createMemoryPositionStorage,
+  restoreGalleryIndex,
+  type GalleryPositionStore,
+} from "./state/galleryPosition";
+import {
   getGalleryCropKeyboardDirection,
   getGalleryCropZoomDirection,
   getGalleryKeyboardDirection,
   type GalleryKeyboardTarget,
 } from "./render/keyboardNavigation";
-
-const HOVER_SOURCE_ID = "caption-gallery-slider-caption";
 
 export default class ObsidianGalleryPlugin extends Plugin {
   settings: ObsidianGallerySettings = DEFAULT_SETTINGS;
@@ -29,9 +33,9 @@ export default class ObsidianGalleryPlugin extends Plugin {
   async onload(): Promise<void> {
     await this.loadSettings();
     this.addSettingTab(new ObsidianGallerySettingTab(this.app, this));
-    this.registerCaptionHoverSource();
     this.registerGalleryKeyboardNavigation();
     const captionService = new ObsidianCaptionService(this.app, () => this.settings.gallerySaveDir);
+    const positions = this.createPositionStore();
 
     this.registerMarkdownCodeBlockProcessor("gallery", (source, el, ctx) => {
       let currentSource = source;
@@ -49,9 +53,17 @@ export default class ObsidianGalleryPlugin extends Plugin {
       }
 
       el.empty();
+      const { galleryId } = parseResult.config;
+      const savedPosition = this.settings.rememberSlide ? positions.load(galleryId) : null;
       const renderer = new GalleryRenderer(el, {
         config: parseResult.config,
         items: mediaResult.items,
+        initialIndex: restoreGalleryIndex(mediaResult.items.map((item) => item.path), savedPosition),
+        onItemShown: (item, index) => {
+          if (this.settings.rememberSlide) {
+            positions.save(galleryId, { path: item.path, index });
+          }
+        },
         getResourcePath: (path) => getObsidianResourcePath(this.app.vault, path),
         getCaption: (item) => captionService.readCaption(parseResult.config, item),
         saveCaption: (item, body) => captionService.saveCaption(parseResult.config, item, body),
@@ -67,7 +79,7 @@ export default class ObsidianGalleryPlugin extends Plugin {
           }
         },
         renderCaptionMarkdown: (markdown, containerEl, sourcePath, component) =>
-          renderCaptionMarkdown(this.app, markdown, containerEl, sourcePath, component, HOVER_SOURCE_ID),
+          renderCaptionMarkdown(this.app, markdown, containerEl, sourcePath, component),
         activateKeyboardTarget: (target) => {
           this.activeGallery = target;
           this.listenForGalleryKeys(el.doc);
@@ -90,22 +102,21 @@ export default class ObsidianGalleryPlugin extends Plugin {
     };
   }
 
-  async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+  /** Open slides are kept per vault in this device's localStorage; Obsidian before 1.8.7 keeps them until it closes. */
+  private createPositionStore(): GalleryPositionStore {
+    const app = this.app;
+    if (typeof app.loadLocalStorage !== "function") {
+      return createGalleryPositionStore(createMemoryPositionStorage());
+    }
+
+    return createGalleryPositionStore({
+      load: (key) => app.loadLocalStorage(key),
+      save: (key, value) => app.saveLocalStorage(key, value),
+    });
   }
 
-  private registerCaptionHoverSource(): void {
-    const pluginWithHoverSource = this as Plugin & {
-      registerHoverLinkSource?: (
-        source: string,
-        info: { display: string; defaultMod: boolean },
-      ) => void;
-    };
-
-    pluginWithHoverSource.registerHoverLinkSource?.(HOVER_SOURCE_ID, {
-      display: "Caption Gallery Slider Caption",
-      defaultMod: true,
-    });
+  async saveSettings(): Promise<void> {
+    await this.saveData(this.settings);
   }
 
   private registerGalleryKeyboardNavigation(): void {
@@ -184,7 +195,14 @@ function isTextEditingEvent(event: KeyboardEvent): boolean {
     return false;
   }
 
-  return Boolean(node.closest("input, textarea, select, .og-gallery__caption-content[contenteditable='true']"));
+  if (node.closest("input, textarea, select, .og-gallery__caption.is-editing .og-gallery__caption-content")) {
+    return true;
+  }
+
+  // A page preview over a fullscreen gallery can hold an editor; its keys are text input.
+  // The note editor around a Live Preview gallery is left out: a click on the gallery
+  // can leave the focus there.
+  return node.instanceOf(HTMLElement) && node.isContentEditable && Boolean(node.closest(".hover-popover"));
 }
 
 function renderInlineMessage(containerEl: HTMLElement, messages: string[]): void {

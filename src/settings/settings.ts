@@ -4,12 +4,15 @@ import type { SettingDefinitionItem } from "obsidian";
 
 export interface ObsidianGallerySettings {
   gallerySaveDir: string;
+  /** Reopen each gallery on the slide it was left on. */
+  rememberSlide: boolean;
 }
 
 export const DEFAULT_GALLERY_SAVE_DIR = "gallery_captions";
 
 export const DEFAULT_SETTINGS: ObsidianGallerySettings = {
   gallerySaveDir: "",
+  rememberSlide: true,
 };
 
 /** Texts shared by the declarative setting and the imperative fallback tab. */
@@ -28,6 +31,22 @@ export function captionFolderSettingDefinition(): SettingDefinitionItem<keyof Ob
       type: "folder",
       key: "gallerySaveDir",
       placeholder: CAPTION_FOLDER_SETTING.placeholder,
+    },
+  };
+}
+
+export const REMEMBER_SLIDE_SETTING = {
+  name: "Remember the open slide",
+  desc: "Reopen each gallery on the slide it was left on. Positions are kept on this device.",
+} as const;
+
+export function rememberSlideSettingDefinition(): SettingDefinitionItem<keyof ObsidianGallerySettings> {
+  return {
+    name: REMEMBER_SLIDE_SETTING.name,
+    desc: REMEMBER_SLIDE_SETTING.desc,
+    control: {
+      type: "toggle",
+      key: "rememberSlide",
     },
   };
 }

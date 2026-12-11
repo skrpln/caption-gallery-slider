@@ -273,6 +273,33 @@
   display: flex;
 }
 
+/* The counter is centred on the same line as the fullscreen button. */
+.og-gallery__nav.is-counter {
+  height: var(--og-media-button-size);
+  align-items: center;
+}
+
+.og-gallery__nav.is-counter .og-gallery__dot {
+  display: none;
+}
+
+.og-gallery__nav-counter {
+  display: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--background-primary) 72%, transparent);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.og-gallery__nav.is-counter .og-gallery__nav-counter {
+  display: block;
+}
+
 .og-gallery__viewport:hover .og-gallery__nav,
 .og-gallery__viewport:focus-within .og-gallery__nav {
   opacity: 0.82;
@@ -353,6 +380,7 @@
      this point, while rotation always pivots around the box center. */
   --og-media-focus-x: 0%;
   --og-media-focus-y: 0%;
+  --og-media-transition: transform 140ms ease;
 
   position: absolute;
   top: 50%;
@@ -370,7 +398,6 @@
     scale(var(--og-media-crop-zoom))
     translate(calc(-1 * var(--og-media-focus-x)), calc(-1 * var(--og-media-focus-y)));
   transform-origin: center;
-  transition: transform 140ms ease;
 }
 
 .og-gallery__media.is-rotated-quarter {
@@ -380,7 +407,19 @@
 
 .og-gallery.is-crop-dragging .og-gallery__media,
 .og-gallery__media.is-settling {
-  transition: none;
+  --og-media-transition: none;
+}
+
+/* Themes dim note images and lift the dimming on hover. Minimal in the dark
+   scheme sets `.theme-dark .markdown-preview-view img` to opacity 0.7 with
+   its own opacity transition and back to 1 on `img:hover`. The gallery media
+   is the content itself: it keeps full opacity and its transform transition.
+   (0,4,1) outranks such rules and their :hover (0,3,1); the states above
+   switch the transition through --og-media-transition. */
+.og-gallery .og-gallery__viewport.is-image img.og-gallery__media,
+.og-gallery .og-gallery__viewport.is-video video.og-gallery__media {
+  opacity: 1;
+  transition: var(--og-media-transition);
 }
 
 .og-gallery__overlay-controls {
@@ -870,12 +909,28 @@
   }
 }
 
-.og-gallery:fullscreen {
-  height: 100vh;
+/* Fullscreen: the document element is fullscreen and the root is a manual
+   popover in the top layer (see galleryFullscreen.ts), which escapes the
+   containment and the width of the note around it. These rules replace the
+   user agent styles of [popover] (centred fit-content box, border, padding,
+   overflow, system colours) with a box over the whole screen. */
+.og-gallery.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
   border-radius: 0;
 }
 
-.og-gallery:fullscreen .og-gallery__viewport {
+.og-gallery.is-fullscreen .og-gallery__viewport {
   flex: 1 1 auto;
   height: auto;
 }
@@ -969,8 +1024,8 @@
   left: 0;
 }
 
-.og-gallery.og-gallery--caption-left:fullscreen,
-.og-gallery.og-gallery--caption-right:fullscreen {
+.og-gallery.og-gallery--caption-left.is-fullscreen,
+.og-gallery.og-gallery--caption-right.is-fullscreen {
   grid-template-rows: minmax(0, 1fr) var(--og-control-size);
 }
 
@@ -982,3 +1037,15 @@
   display: none;
 }
 
+
+/* A hover popover shown over a fullscreen gallery is a manual popover in the
+   top layer (see galleryFullscreen.ts). The user agent styles of [popover]
+   add an inset, a centring margin, padding, and a system text colour; reset
+   them to what Obsidian's .popover gets as an ordinary child of body, so its
+   inline top/left/bottom keep placing it next to the link. */
+.popover.hover-popover.og-gallery__top-layer-popover {
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}

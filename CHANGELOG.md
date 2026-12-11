@@ -2,6 +2,16 @@
 
 All notable changes to Caption Gallery Slider are documented in this file.
 
+## Unreleased
+
+- `navigation: counter` shows the current slide and the slide count, such as `11/18`, above the media.
+- Each gallery reopens on the slide it was left on. The position is kept per `gallery_id` on this device and follows the media file when files are added or re-sorted. Turn it off with `Remember the open slide` in the plugin settings.
+- Page previews from caption links work in fullscreen: they appear over the gallery and can be scrolled, clicked, and edited. The document goes fullscreen and the gallery is shown in the top layer, because a fullscreen gallery made everything outside it inert.
+- Hover previews of caption links follow the Page preview setting for reading view instead of always requiring Cmd/Ctrl.
+- Links pasted into a caption keep their Markdown: the caption editor accepts plain text only.
+- Themes that dim images, such as Minimal, no longer dim the gallery media on hover.
+- The preview strip scrolls to the current thumbnail without scrolling the note.
+
 ## 0.2.0
 
 Caption placement and popout window support.

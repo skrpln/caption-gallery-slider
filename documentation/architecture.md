@@ -86,10 +86,9 @@ Phase 2 must include a dedicated markdown integration helper, for example `rende
 - bind click events to `app.workspace.openLinkText(linktext, sourcePath, Keymap.isModEvent(evt))`;
 - bind mouseover events to `app.workspace.trigger("hover-link", { ... })`;
 - pass `hoverParent: component` so popovers follow the gallery lifecycle;
-- use a stable plugin hover source id, for example `caption-gallery-slider-caption`;
-- register that source during plugin `onload()` via `registerHoverLinkSource`.
+- pass `source: "preview"`, the source Obsidian itself reports for links of rendered Markdown in reading view and inside Live Preview.
 
-This is required for captions to behave like normal Obsidian markdown inside a custom renderer. If hover preview fails during debugging, temporarily using `source: "preview"` can isolate whether the issue is source registration or event payload shape.
+This is required for captions to behave like normal Obsidian markdown inside a custom renderer. The source decides whether Page preview requires Ctrl/Cmd. Page preview reads the vault setting for the source; a source without a setting falls back to the `defaultMod` of its registration, and an unregistered source always requires the modifier. A plugin-owned source registered with `defaultMod: true` therefore demanded Cmd even in vaults that switched the modifier off for notes, and hid the choice behind a separate toggle. With `"preview"` a caption link follows the same setting as the rendered note around the gallery.
 
 ## Testing Strategy
 

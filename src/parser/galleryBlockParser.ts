@@ -1,7 +1,7 @@
 // Documentation: [[documentation/architecture]], [[documentation/caption-placement]]
 
 export type GallerySort = "name" | "created" | "modified";
-export type GalleryNavigation = "plain" | "preview";
+export type GalleryNavigation = "plain" | "preview" | "counter";
 export type GalleryView = "crop" | "fit";
 export type GalleryCaptionPlacement = "bottom" | "top" | "left" | "right";
 /** Where the caption panel sits, or `false` when the gallery has no caption panel. */
@@ -47,7 +47,7 @@ const DEFAULT_NAVIGATION: GalleryNavigation = "plain";
 const DEFAULT_VIEW: GalleryView = "crop";
 const DEFAULT_CAPTION: GalleryCaption = "bottom";
 const SORT_VALUES = new Set<GallerySort>(["name", "created", "modified"]);
-const NAVIGATION_VALUES = new Set<GalleryNavigation>(["plain", "preview"]);
+const NAVIGATION_VALUES = new Set<GalleryNavigation>(["plain", "preview", "counter"]);
 const VIEW_VALUES = new Set<GalleryView>(["crop", "fit"]);
 const CAPTION_PLACEMENT_VALUES = new Set<GalleryCaptionPlacement>(["bottom", "top", "left", "right"]);
 
@@ -224,7 +224,7 @@ function parseNavigation(value: string | undefined, errors: string[]): GalleryNa
     return normalized as GalleryNavigation;
   }
 
-  errors.push("`navigation` must be one of: `plain`, `preview`.");
+  errors.push("`navigation` must be one of: `plain`, `preview`, `counter`.");
   return DEFAULT_NAVIGATION;
 }
 

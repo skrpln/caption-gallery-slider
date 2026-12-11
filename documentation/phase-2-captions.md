@@ -75,6 +75,10 @@ Layout:
 
 Clicking a configured empty caption panel clears the placeholder and focuses a contenteditable Markdown editor. The caption note is created only after the first non-empty input. After blur, the saved body is rendered as Markdown again.
 
+The editor is `contenteditable="plaintext-only"` and the saved body is its `innerText`. Paste and drop therefore insert the `text/plain` flavour of the clipboard. Text copied from the Obsidian editor carries the Markdown source there, so `[[markdown guide|Marckdown]]` arrives intact. With `contenteditable="true"` Chromium inserted the `text/html` flavour instead: the pasted link looked like a link and opened a hover preview while editing, but `innerText` returned only its text, and the caption note lost the markup. Text copied from reading view carries the rendered text in `text/plain`, so a link copied from there arrives as its alias, as in any plain text field.
+
+The keyboard guard in `src/main.ts` treats a target inside `.og-gallery__caption.is-editing .og-gallery__caption-content` as text editing, so the arrows move the caret instead of the slides. It relies on the editing class rather than on the `contenteditable` value. Editable content inside a `.hover-popover` also counts as text editing, so a page preview opened over a fullscreen gallery can be edited ([[documentation/gallery-fullscreen]]).
+
 A caption note button lives in the top-right corner of the caption panel. It is hidden by default and appears on caption hover/focus. It opens the corresponding caption note in the main Obsidian workspace; clicking it may create an empty caption note. A plain click opens the note in the current tab; the modifiers follow Obsidian links through `Keymap.isModEvent`, so Cmd/Ctrl-click opens a new tab and the split and new-window combinations work too.
 
 Caption text uses a compact `1.15` line height and minimal top padding so the fixed caption area holds more Markdown content before scrolling. The rendered Markdown view uses `white-space: normal`, while inline editing uses `white-space: pre-wrap`; this prevents renderer-created whitespace nodes from becoming visual blank lines in preview mode. The renderer explicitly marks the caption content as `.markdown-rendered`, and then compacts Obsidian Markdown block wrappers such as `.el-p` and `.markdown-preview-section > div` after `MarkdownRenderer.render()`. CSS keeps the same compact rules as a fallback. Headings keep their Obsidian/theme font-size hierarchy while using compact block spacing inside the constrained caption panel.
@@ -118,7 +122,7 @@ Showing a slide must not animate. `updateView()` resets rotation and crop under 
 
 - click opens the link through `app.workspace.openLinkText`;
 - mouseover triggers `hover-link`;
-- `source` uses the registered `caption-gallery-slider-caption` hover source;
+- `source` is `"preview"`, as for any rendered Markdown in Obsidian, so the vault's Page preview setting for reading view decides whether Ctrl/Cmd is needed;
 - `hoverParent` is the gallery component, so popovers follow the gallery lifecycle.
 
 This is required because Obsidian does not automatically attach Reading mode link handlers inside custom gallery DOM.

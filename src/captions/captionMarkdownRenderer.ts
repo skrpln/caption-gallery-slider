@@ -2,13 +2,20 @@
 
 import { App, Component, Keymap, MarkdownRenderer } from "obsidian";
 
+/**
+ * Hover source of caption links. Obsidian reports links of rendered Markdown,
+ * in reading view and inside Live Preview alike, as "preview", so caption
+ * links follow the vault's Page preview setting for reading view, the way the
+ * note around the gallery does.
+ */
+const CAPTION_HOVER_SOURCE = "preview";
+
 export async function renderCaptionMarkdown(
   app: App,
   markdown: string,
   containerEl: HTMLElement,
   sourcePath: string,
   component: Component,
-  hoverSource: string,
 ): Promise<void> {
   containerEl.classList.add("markdown-preview-view", "markdown-rendered");
   await MarkdownRenderer.render(app, markdown, containerEl, sourcePath, component);
@@ -34,7 +41,7 @@ export async function renderCaptionMarkdown(
 
       app.workspace.trigger("hover-link", {
         event,
-        source: hoverSource,
+        source: CAPTION_HOVER_SOURCE,
         hoverParent: component,
         targetEl: event.currentTarget,
         linktext,

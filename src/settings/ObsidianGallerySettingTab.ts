@@ -14,8 +14,10 @@ import {
 import { ensureFolderPath } from "../captions/obsidianCaptionService";
 import {
   CAPTION_FOLDER_SETTING,
+  REMEMBER_SLIDE_SETTING,
   captionFolderSettingDefinition,
   normalizeGallerySaveDir,
+  rememberSlideSettingDefinition,
   type ObsidianGallerySettings,
 } from "./settings";
 
@@ -34,14 +36,23 @@ export class ObsidianGallerySettingTab extends PluginSettingTab {
    * them in the settings search. `display()` is not called on those versions.
    */
   getSettingDefinitions(): SettingDefinitionItem<keyof ObsidianGallerySettings>[] {
-    return [captionFolderSettingDefinition()];
+    return [captionFolderSettingDefinition(), rememberSlideSettingDefinition()];
   }
 
   getControlValue(key: string): unknown {
-    return key === "gallerySaveDir" ? this.plugin.settings.gallerySaveDir : undefined;
+    if (key === "gallerySaveDir") {
+      return this.plugin.settings.gallerySaveDir;
+    }
+
+    return key === "rememberSlide" ? this.plugin.settings.rememberSlide : undefined;
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {
+    if (key === "rememberSlide" && typeof value === "boolean") {
+      await this.saveRememberSlide(value);
+      return;
+    }
+
     if (key !== "gallerySaveDir" || typeof value !== "string") {
       return;
     }
@@ -81,6 +92,20 @@ export class ObsidianGallerySettingTab extends PluginSettingTab {
           }
         });
       });
+
+    new Setting(this.containerEl)
+      .setName(REMEMBER_SLIDE_SETTING.name)
+      .setDesc(REMEMBER_SLIDE_SETTING.desc)
+      .addToggle((toggle) => {
+        toggle.setValue(this.plugin.settings.rememberSlide).onChange(async (value) => {
+          await this.saveRememberSlide(value);
+        });
+      });
+  }
+
+  private async saveRememberSlide(value: boolean): Promise<void> {
+    this.plugin.settings.rememberSlide = value;
+    await this.plugin.saveSettings();
   }
 
   /** Normalizes and stores the folder path without touching the vault. */

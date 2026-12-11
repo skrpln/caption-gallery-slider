@@ -20,6 +20,7 @@
 | Состояние корня скрывает кнопку | `.og-gallery.og-gallery--view-fit button.og-gallery__crop-zoom` | (0,3,1) |
 | Сбросить типографику блоков подписи поверх темы | полная цепочка плюс `:is(...)`: `.og-gallery .og-gallery__caption .og-gallery__caption-content :is(p, ul, …, .markdown-preview-section > div)` | (0,4,1) |
 | Один курсор на всю панель во время drag | CSS-переменная, см. ниже | — |
+| Не дать теме приглушить медиа и подменить его `transition` | цепочка с классом типа во viewport: `.og-gallery .og-gallery__viewport.is-image img.og-gallery__media` | (0,4,1) |
 
 `:is()` берёт специфичность самого «тяжёлого» аргумента, поэтому один селектор закрывает и теги (`p`), и классы обёрток Obsidian (`.el-p`), и вложенный `.markdown-preview-section > div`.
 
@@ -48,6 +49,21 @@
 Переменная наследуется, поэтому её видят все потомки независимо от специфичности своих правил. Прямое `cursor: ns-resize` на корне нужно для элементов, которые своего курсора не объявляют: `cursor` — наследуемое свойство.
 
 Состояния `is-crop-zooming` и `is-crop-dragging` переменную не ставят: их селекторы (0,2,0) и так выигрывают у `.og-gallery__viewport` (0,1,0). Они тоже читают `var(--og-cursor, …)`, чтобы resize имел приоритет над crop.
+
+## Приглушение изображений темой
+
+Тема Minimal в тёмной схеме приглушает все изображения заметки и снимает приглушение при наведении:
+
+```css
+.theme-dark .markdown-preview-view img { opacity: var(--image-muted); transition: opacity 0.25s linear; } /* 0.7, (0,2,1) */
+.theme-dark .markdown-preview-view img:hover { opacity: 1; transition: opacity 0.25s linear; }          /* (0,3,1) */
+```
+
+Галерея лежит внутри `.markdown-preview-view` или `.markdown-source-view`, поэтому правило ловило и основное изображение. Оно было на 30% темнее, а при наведении на него за 0,25 с светлело до полной яркости. Заодно `transition` темы заменял `transition: transform` медиа: поворот и zoom crop шли без анимации.
+
+Медиа держит `opacity: 1` и свой `transition` правилом (0,4,1): `.og-gallery .og-gallery__viewport.is-image img.og-gallery__media` и такая же пара `is-video`/`video`. Оно сильнее и обычного правила темы, и его `:hover`. Состояния `is-settling` и `is-crop-dragging` больше не пишут `transition: none` напрямую: на их специфичности тема снова выиграла бы. Вместо этого они ставят `--og-media-transition: none`, а сильное правило читает эту переменную. Это тот же приём, что и с `--og-cursor`.
+
+Миниатюры `preview` под это правило не попадают: они кнопки, и тема меняет их яркость при наведении.
 
 ## Ловушка при снятии `!important`
 
